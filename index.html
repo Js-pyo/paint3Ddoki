@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>yangdoki</title>
+  <title>DCHK</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
     /* 렌더링은 항상 1920x1080, 화면에는 16:9 비율로 맞춰 표시 */
@@ -24,13 +24,33 @@
   <script>
     var canvas = document.querySelector("#unity-canvas");
     canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+    // ESC로 마우스 잠금을 푼 직후(약 1초)에는 브라우저가 다시 잠그는 것을 거절함.
+    // 거절되면 오류 창을 띄우지 않고 잠시 뒤 다시 시도. 그 사이 ESC를 누르면 취소.
+    (function () {
+      var requestLock = canvas.requestPointerLock;
+      if (!requestLock) return;
+      var retryTimer = 0;
+      function cancelRetry() { clearTimeout(retryTimer); retryTimer = 0; }
+      function tryLock(retriesLeft) {
+        cancelRetry();
+        var result = requestLock.call(canvas);
+        if (!result || !result.catch) return;
+        result.catch(function () {
+          if (retriesLeft > 0) retryTimer = setTimeout(function () { tryLock(retriesLeft - 1); }, 700);
+        });
+      }
+      canvas.requestPointerLock = function () { tryLock(3); };
+      window.addEventListener("keydown", function (e) { if (e.key === "Escape") cancelRetry(); }, true);
+    })();
+
     createUnityInstance(canvas, {
       dataUrl: "Build/WebGL_Yangdoki.data.unityweb",
       frameworkUrl: "Build/WebGL_Yangdoki.framework.js.unityweb",
       codeUrl: "Build/WebGL_Yangdoki.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "DefaultCompany",
-      productName: "yangdoki",
+      productName: "DCHK",
       productVersion: "0.1.0",
       matchWebGLToCanvasSize: false
     }, function (progress) {
