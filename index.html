@@ -44,6 +44,35 @@
       window.addEventListener("keydown", function (e) { if (e.key === "Escape") cancelRetry(); }, true);
     })();
 
+    // 마우스가 잠긴 채 ESC를 누르면 브라우저가 ESC를 가로채고, 그 뒤에 떼는 키의 신호도 페이지에 보내지 않음.
+    // 게임에는 그 키가 계속 눌린 것으로 남으므로, 잠금이 풀리는 순간 누르고 있던 키를 모두 뗀 것으로 알려 줌.
+    (function () {
+      var heldKeys = {};
+      var releasedByGame = false;
+      window.addEventListener("keydown", function (e) { heldKeys[e.code] = e; }, true);
+      window.addEventListener("keyup", function (e) { delete heldKeys[e.code]; }, true);
+
+      // 게임이 직접 잠금을 푼 경우(왼쪽 Alt로 커서 꺼내기)는 키 신호가 정상적으로 오므로 그대로 둠
+      var exitLock = document.exitPointerLock;
+      if (!exitLock) return;
+      document.exitPointerLock = function () {
+        if (document.pointerLockElement) releasedByGame = true;
+        return exitLock.call(document);
+      };
+      document.addEventListener("pointerlockchange", function () {
+        var keepKeys = document.pointerLockElement || releasedByGame;
+        releasedByGame = false;
+        if (keepKeys) return;
+        Object.keys(heldKeys).forEach(function (code) {
+          var key = heldKeys[code];
+          canvas.dispatchEvent(new KeyboardEvent("keyup", {
+            key: key.key, code: key.code, location: key.location, keyCode: key.keyCode, which: key.which,
+            bubbles: true, cancelable: true
+          }));
+        });
+      });
+    })();
+
     createUnityInstance(canvas, {
       dataUrl: "Build/WebGL_Yangdoki.data.unityweb",
       frameworkUrl: "Build/WebGL_Yangdoki.framework.js.unityweb",
